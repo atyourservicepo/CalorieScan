@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Calorie Scan</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#111;--mut:#5d5d5a;--line:#111;--soft:#f2f1ee;--red:#e8412c;--red2:#fde5e0}
+@media(prefers-color-scheme:dark){:root{--bg:#111110;--ink:#f3f1ec;--mut:#a9a7a0;--line:#f3f1ec;--soft:#1f1f1d;--red2:#3a1a14}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Roboto Condensed",Roboto,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.band{padding:18px 16px}
+.wrap{max-width:720px;margin:0 auto}
+h1,h2,.big{font-weight:900;line-height:1.05;margin:0;letter-spacing:-.01em;font-stretch:condensed}
+h1{font-size:34px}h2{font-size:24px}
+.top{display:flex;justify-content:space-between;align-items:end;gap:10px;border-bottom:10px solid var(--line);padding-bottom:10px}
+.sub{color:var(--mut);margin:4px 0 0;font-size:15px}
+.ringrow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin-top:16px}
+.ring{position:relative;aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .num{font-size:36px;font-weight:900;line-height:1}
+.ring .of{color:var(--mut);font-size:12px;white-space:pre-line;line-height:1.25;margin-top:4px}
+.closed .num{color:var(--red)}
+.macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mac{border-top:5px solid var(--line);padding-top:4px}
+.mac b{display:block;font-size:20px;white-space:nowrap}
+.mac span{color:var(--mut);font-size:13px}
+.goal{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;color:var(--mut);font-size:15px}
+.goal input{width:92px;text-align:right}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:3px solid var(--line);border-radius:999px;overflow:hidden;margin:18px 0 12px}
+.tabs button{border:0;border-radius:0;min-height:46px}
+.tabs button[aria-selected=true]{background:var(--line);color:var(--bg)}
+button{font:700 16px inherit;font-family:inherit;min-height:46px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45}
+textarea,input,select{font:16px inherit;font-family:inherit;width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:58px;resize:vertical}
+label.l{font-weight:700;display:block;margin:12px 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.drop{position:relative;border:3px dashed var(--line);border-radius:18px;min-height:240px;display:grid;place-items:center;text-align:center;padding:16px;background:var(--soft);overflow:hidden}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drop .msg{position:relative}
+.drop svg{width:60px;height:60px}
+.scanline{position:absolute;left:0;right:0;height:4px;background:var(--red);box-shadow:0 0 18px var(--red);top:0;display:none}
+.busy .scanline{display:block;animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{to{top:calc(100% - 4px)}}
+.stop{position:absolute;inset:0;background:var(--red);color:#fff;display:grid;place-content:center;text-align:center;padding:20px;z-index:3;border-radius:15px}
+.stop .big{font-size:38px}
+.stop p{margin:8px auto 12px;max-width:300px}
+.stop button{background:transparent;border-color:#fff;color:#fff;font-size:14px}
+.panel{position:relative}
+.foods{max-height:360px;overflow:auto;border-top:3px solid var(--line);margin-top:10px}
+.food{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line);width:100%;text-align:left;background:none;border-radius:0;border-left:0;border-right:0;border-top:0;min-height:54px;font-weight:400}
+.food b{display:block}
+.food small{color:var(--mut)}
+.food .k{font-weight:800;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:10px}
+.chips button{flex:none;min-height:38px;font-size:14px;padding:0 12px}
+.chips button[aria-pressed=true]{background:var(--line);color:var(--bg)}
+.label{border:3px solid var(--line);padding:12px 14px;margin-top:16px;background:var(--bg)}
+.label h2{border-bottom:2px solid var(--line);padding-bottom:4px}
+.label .cal{display:flex;justify-content:space-between;align-items:baseline;border-bottom:10px solid var(--line);padding:6px 0}
+.label .cal .big{font-size:40px}
+.label table{width:100%;border-collapse:collapse}
+.label td{border-bottom:1px solid var(--line);padding:6px 0;vertical-align:top}
+.label td.n{text-align:right;white-space:nowrap;font-weight:700;padding-left:8px}
+.label input.nm{border:0;border-bottom:1px dashed var(--mut);border-radius:0;padding:2px 0;font-weight:700}
+.label input.kc{width:74px;text-align:right;border-radius:8px;padding:4px 6px}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:46px;padding:0}
+.qty output{min-width:48px;text-align:center;font-weight:800;font-size:20px}
+.warn{background:var(--red2);border-left:6px solid var(--red);padding:10px 12px;margin-top:10px;font-weight:700}
+.err{color:var(--red);font-weight:700;margin-top:10px}
+.note{font-size:14px;color:var(--mut)}
+.day{display:flex;justify-content:space-between;align-items:end;gap:8px;border-bottom:4px solid var(--line);padding-bottom:8px}
+.datebar{display:flex;gap:6px}
+.datebar button{width:46px;padding:0}
+.ent{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ent time{color:var(--mut);font-size:13px;white-space:nowrap}
+.ent .k{font-weight:800;white-space:nowrap}
+.ent .x{width:44px;padding:0;border-color:transparent;color:var(--mut)}
+.empty{color:var(--mut);padding:16px 0}
+.lockb{position:relative;overflow:hidden;min-height:42px;font-size:14px;padding:0 12px}
+.lockb .fill{position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:left;opacity:.35}
+.lockb.holding .fill{transform:scaleX(1);transition:transform 3s linear}
+details{margin-top:16px;border-top:2px solid var(--line);padding-top:8px}
+summary{font-weight:700;min-height:40px;display:flex;align-items:center}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:2px solid currentColor}
+[hidden]{display:none!important}
+@media(max-width:420px){.ringrow{grid-template-columns:120px minmax(0,1fr)}.ring .num{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top"><div><h1>Calorie Scan</h1><p class="sub">Scan or pick your food. Stay on goal.</p></div><span class="pill" id="net">Online</span></div>
+
+  <div class="ringrow">
+    <div class="ring" id="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="84" fill="none" stroke="var(--soft)" stroke-width="24"/><circle id="arc" cx="100" cy="100" r="84" fill="none" stroke="var(--red)" stroke-width="24" stroke-linecap="round" stroke-dasharray="0 999"/></svg>
+      <div class="c"><div class="num" id="tot">0</div><div class="of" id="left">of 2,000</div></div></div>
+    <div>
+      <div class="macros" id="dayMacros"></div>
+      <div class="goal"><label for="goalIn">Goal</label><input id="goalIn" type="number" inputmode="numeric" min="1200" max="6000" step="50" value="2000"><span>kcal</span>
+        <button class="lockb" id="lock"><span class="fill"></span><span id="lockTxt">Lock goal</span></button></div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist"><button role="tab" id="tScan" aria-selected="true">Scan photo</button><button role="tab" id="tList" aria-selected="false">Food list</button></div>
+
+  <div class="panel">
+    <div class="stop" id="stop" hidden>
+      <div class="big">Kitchen's closed</div>
+      <p id="stopMsg">You've hit your goal for today. No more eating. See you tomorrow.</p>
+      <div><button id="override">I already ate something, log it</button></div>
+    </div>
+
+    <section id="pScan">
+      <div class="drop" id="drop" role="button" tabindex="0">
+        <img id="preview" alt="" hidden><div class="scanline"></div>
+        <div class="msg" id="dropMsg">
+          <svg viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><path d="M8 24h12l6-8h20l6 8h12v36H8z"/><circle cx="36" cy="41" r="11"/><circle cx="36" cy="41" r="4" fill="var(--red)" stroke="none"/></svg>
+          <div class="big" style="font-size:24px">Tap to take a photo</div>
+          <p class="sub">or pick one from your gallery</p>
+        </div>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <label class="l" for="hint">Add details (optional)</label>
+      <textarea id="hint" placeholder="e.g. 1 cup rice, chicken adobo. Or describe a meal with no photo."></textarea>
+      <div class="row"><button class="pri" id="scan" disabled>Scan calories</button><button id="clear" hidden>Clear photo</button></div>
+      <div class="err" id="err" hidden></div>
+    </section>
+
+    <section id="pList" hidden>
+      <input id="q" type="search" placeholder="Search food (rice, adobo, egg…)" autocomplete="off">
+      <div class="chips" id="cats"></div>
+      <div class="foods" id="foods"></div>
+      <details><summary>Add your own food</summary>
+        <label class="l" for="cName">Name</label><input id="cName" placeholder="e.g. Mom's bistek">
+        <label class="l" for="cKcal">Calories (kcal)</label><input id="cKcal" type="number" inputmode="numeric" min="0">
+        <div class="row"><button class="pri" id="cAdd">Add</button></div>
+      </details>
+    </section>
+  </div>
+
+  <div class="label" id="result" hidden>
+    <h2>Nutrition Facts</h2>
+    <div id="rMeal" style="font-weight:700;margin-top:4px"></div>
+    <div class="qty" id="qtyRow" hidden><span>Servings</span><button id="qm" aria-label="Less">−</button><output id="qv">1</output><button id="qp" aria-label="More">+</button></div>
+    <div class="cal"><span class="big" style="font-size:24px">Calories</span><span class="big" id="rKcal">0</span></div>
+    <table><tbody id="rItems"></tbody></table>
+    <div class="macros" id="rMacros" style="margin-top:10px"></div>
+    <p class="note" id="rNote"></p>
+    <div class="warn" id="rWarn" hidden></div>
+    <div class="row"><button class="pri" id="add">Add to today</button><button id="discard">Discard</button></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="day"><h2 id="dayTitle">Today</h2><div class="datebar"><button id="prev" aria-label="Previous day">‹</button><button id="next" aria-label="Next day">›</button></div></div>
+  <div id="log"></div>
+
+  <details id="setBox"><summary>Settings: photo scanning</summary>
+    <p class="note">Photo scanning uses Claude over the internet with your own Anthropic API key (from console.anthropic.com). Each scan costs a small amount on your API account. The key is saved only on this phone. The food list works offline without a key.</p>
+    <label class="l" for="key">Anthropic API key</label>
+    <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <label class="l" for="model">Model</label>
+    <select id="model"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (more accurate)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (cheaper, faster)</option></select>
+    <div class="row"><button class="pri" id="saveKey">Save</button><button id="delKey">Remove key</button></div>
+    <p class="note" id="keyMsg"></p>
+  </details>
+  <p class="note" style="margin-top:16px">Calories are estimates. Food list values are typical servings; photo estimates are usually within about 20%.</p>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(Number(n)||0).toLocaleString();
+const dkey=d=>{const z=new Date(d);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,10)};
+
+/* name, serving, kcal, protein, carbs, fat, category */
+const FOODS=[
+["White rice","1 cup cooked",205,4,45,0,"Rice"],["Garlic rice (sinangag)","1 cup",270,5,46,7,"Rice"],["Brown rice","1 cup cooked",218,5,46,2,"Rice"],["Java rice","1 cup",300,5,48,9,"Rice"],["Fried rice","1 cup",330,8,45,12,"Rice"],["Bibimbap","1 bowl",560,22,80,16,"Korean"],
+["Pandesal","1 piece",90,3,16,1,"Bread"],["Monay","1 piece",180,5,32,3,"Bread"],["White bread","1 slice",75,2,14,1,"Bread"],["Ensaymada","1 piece",350,6,40,18,"Bread"],["Spanish bread","1 piece",190,4,30,6,"Bread"],["Puto","1 piece",80,1,17,1,"Snacks"],
+["Chicken adobo","1 cup",360,32,4,24,"Ulam"],["Pork adobo","1 cup",470,28,4,38,"Ulam"],["Sinigang na baboy","1 bowl",330,24,10,22,"Ulam"],["Sinigang na hipon","1 bowl",180,22,10,5,"Ulam"],["Tinola","1 bowl",230,26,8,10,"Ulam"],["Nilaga (beef)","1 bowl",350,30,15,18,"Ulam"],["Bulalo","1 bowl",520,38,10,36,"Ulam"],["Kare-kare","1 cup",480,28,12,36,"Ulam"],["Menudo","1 cup",320,22,14,20,"Ulam"],["Afritada","1 cup",310,24,14,17,"Ulam"],["Caldereta","1 cup",400,28,12,26,"Ulam"],["Mechado","1 cup",360,28,12,22,"Ulam"],["Bicol express","1 cup",520,18,8,46,"Ulam"],["Dinuguan","1 cup",360,24,6,26,"Ulam"],["Sisig","1 cup",550,26,6,46,"Ulam"],["Lechon kawali","100 g",500,24,0,44,"Ulam"],["Lechon","100 g",450,25,0,38,"Ulam"],["Crispy pata","100 g",520,28,0,45,"Ulam"],["Pork chop (fried)","1 piece",360,32,2,24,"Ulam"],["Fried chicken","1 thigh",320,24,10,20,"Ulam"],["Chicken inasal","1 leg quarter",400,40,3,25,"Ulam"],["Pork BBQ","1 stick",200,14,8,12,"Ulam"],["Tocino","3 pieces",270,15,18,15,"Ulam"],["Longganisa","2 pieces",300,14,6,24,"Ulam"],["Tapa (beef)","100 g",280,26,10,15,"Ulam"],["Daing na bangus","1/2 fish",350,30,0,25,"Ulam"],["Fried tilapia","1 fish",280,32,4,15,"Ulam"],["Tuyo","3 pieces",150,20,0,7,"Ulam"],["Pinakbet","1 cup",180,8,14,11,"Gulay"],["Ginisang monggo","1 cup",240,14,30,8,"Gulay"],["Laing","1 cup",300,8,12,26,"Gulay"],["Chopsuey","1 cup",160,10,14,8,"Gulay"],["Ensaladang talong","1 cup",90,2,10,5,"Gulay"],["Tortang talong","1 piece",220,9,8,17,"Gulay"],["Lumpiang shanghai","5 pieces",350,14,22,23,"Snacks"],["Lumpiang sariwa","1 piece",250,8,30,11,"Snacks"],
+["Pancit canton","1 cup",330,12,45,12,"Noodles"],["Pancit bihon","1 cup",260,10,40,7,"Noodles"],["Pancit palabok","1 plate",450,18,60,15,"Noodles"],["Lomi","1 bowl",450,22,55,15,"Noodles"],["Mami","1 bowl",380,22,50,9,"Noodles"],["Instant pancit canton","1 pack",310,6,40,14,"Noodles"],["Instant noodles (soup)","1 pack",380,8,52,15,"Noodles"],["Spaghetti (Filipino style)","1 plate",450,16,65,14,"Noodles"],["Arroz caldo","1 bowl",300,14,45,7,"Rice"],["Lugaw","1 bowl",200,4,42,1,"Rice"],["Goto","1 bowl",330,16,42,10,"Rice"],
+["Kimchi","1/2 cup",20,1,4,0,"Korean"],["Kimchi jjigae","1 bowl",300,20,12,18,"Korean"],["Bulgogi","1 cup",380,28,14,23,"Korean"],["Samgyeopsal","100 g",520,18,0,49,"Korean"],["Korean fried chicken","4 pieces",560,30,30,35,"Korean"],["Tteokbokki","1 cup",380,8,80,3,"Korean"],["Japchae","1 cup",300,8,46,10,"Korean"],["Kimbap","1 roll",480,14,80,11,"Korean"],["Ramyeon","1 pack",500,10,79,16,"Korean"],["Jajangmyeon","1 bowl",780,22,110,26,"Korean"],
+["Chickenjoy (1 pc) w/ rice","1 meal",580,28,55,26,"Fast food"],["Burger (regular)","1 piece",300,14,32,13,"Fast food"],["Cheeseburger","1 piece",340,16,33,16,"Fast food"],["French fries","medium",340,4,44,16,"Fast food"],["Pizza","1 slice",290,12,34,11,"Fast food"],["Siopao asado","1 piece",320,12,48,8,"Snacks"],["Siomai","4 pieces",200,10,12,12,"Snacks"],["Hotdog","1 piece",150,5,2,13,"Snacks"],["Fish balls","10 pieces",150,6,16,7,"Snacks"],["Kwek-kwek","5 pieces",250,9,14,17,"Snacks"],["Banana cue","1 stick",230,1,48,5,"Snacks"],["Turon","1 piece",250,2,40,10,"Snacks"],["Taho","1 cup",180,8,30,3,"Snacks"],["Halo-halo","1 glass",400,6,75,9,"Snacks"],["Bibingka","1 piece",300,7,45,10,"Snacks"],["Leche flan","1 slice",250,6,32,11,"Snacks"],["Chicharon","1 cup",160,17,0,10,"Snacks"],["Peanuts","1/4 cup",210,9,6,18,"Snacks"],["Potato chips","1 small bag",160,2,15,10,"Snacks"],["Chocolate bar","1 bar (45 g)",240,3,26,13,"Snacks"],
+["Egg (boiled)","1 large",78,6,1,5,"Breakfast"],["Egg (fried)","1 large",90,6,0,7,"Breakfast"],["Scrambled eggs","2 eggs",200,13,2,15,"Breakfast"],["Oatmeal","1 cup cooked",160,6,27,3,"Breakfast"],["Corned beef","1/2 can",250,20,2,18,"Breakfast"],["Spam / luncheon meat","2 slices",180,7,2,16,"Breakfast"],["Champorado","1 bowl",280,5,55,5,"Breakfast"],
+["Banana (lakatan)","1 medium",105,1,27,0,"Fruit"],["Saba (boiled)","1 piece",110,1,28,0,"Fruit"],["Mango","1 medium",200,3,50,1,"Fruit"],["Apple","1 medium",95,0,25,0,"Fruit"],["Papaya","1 cup",60,1,15,0,"Fruit"],["Pineapple","1 cup",80,1,22,0,"Fruit"],["Watermelon","1 cup",46,1,12,0,"Fruit"],["Avocado","1/2 fruit",160,2,9,15,"Fruit"],
+["Chicken breast (grilled)","100 g",165,31,0,4,"Protein"],["Tuna (canned in water)","1 can",120,26,0,1,"Protein"],["Tofu (tokwa)","100 g",80,8,2,5,"Protein"],["Beef (lean, cooked)","100 g",250,26,0,15,"Protein"],["Salmon","100 g",210,22,0,13,"Protein"],["Shrimp","100 g",100,24,0,1,"Protein"],
+["Coke / soft drink","1 can 330 ml",140,0,35,0,"Drinks"],["Coke Zero","1 can",0,0,0,0,"Drinks"],["Iced tea (sweetened)","1 glass",120,0,30,0,"Drinks"],["Milk tea w/ pearls","regular",380,3,70,9,"Drinks"],["3-in-1 coffee","1 sachet",100,1,18,3,"Drinks"],["Black coffee","1 cup",2,0,0,0,"Drinks"],["Latte","12 oz",190,10,18,7,"Drinks"],["Milk (full cream)","1 cup",150,8,12,8,"Drinks"],["Orange juice","1 glass",110,2,26,0,"Drinks"],["Beer (San Miguel Pale)","1 bottle 330 ml",150,1,13,0,"Drinks"],["Red Horse","1 bottle 500 ml",260,2,20,0,"Drinks"],["Soju","1 bottle",540,0,0,0,"Drinks"],["Buko juice","1 glass",60,1,14,0,"Drinks"]
+].map(([name,serving,kcal,protein,carbs,fat,cat])=>({name,serving,kcal,protein,carbs,fat,cat}));
+const CATS=['All','Mine','Rice','Ulam','Gulay','Noodles','Korean','Breakfast','Bread','Snacks','Fast food','Fruit','Protein','Drinks'];
+
+let S={entries:[],goal:2000,locked:false,overrideDay:'',key:'',model:'claude-sonnet-5-5',custom:[]};
+const LS='calscan.apk.v1';
+try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+let view=dkey(new Date()),closed=false,imgB64=null,result=null,cat='All';
+
+/* ---------- render ---------- */
+const mac=(p,c,f)=>[['Protein',p],['Carbs',c],['Fat',f]].map(([n,v])=>`<div class="mac"><b>${fmt(v)} g</b><span>${n}</span></div>`).join('');
+const dayKcal=d=>S.entries.filter(e=>e.day===d).reduce((s,e)=>s+(+e.kcal||0),0);
+function render(){
+  const today=dkey(new Date());
+  if(view>today)view=today;
+  $('goalIn').value=S.goal;$('goalIn').disabled=S.locked;
+  $('lockTxt').textContent=S.locked?'Locked · hold 3s':'Lock goal';
+  $('dayTitle').textContent=view===today?'Today':new Date(view+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  $('next').disabled=view>=today;
+  const list=S.entries.filter(e=>e.day===view).sort((a,b)=>a.t-b.t);
+  const sum=k=>list.reduce((s,e)=>s+(+e[k]||0),0),kc=sum('kcal');
+  $('tot').textContent=fmt(kc);
+  const rem=S.goal-kc;
+  $('left').textContent=rem>=0?`of ${fmt(S.goal)}\n${fmt(rem)} left`:`of ${fmt(S.goal)}\n${fmt(-rem)} over`;
+  const C=2*Math.PI*84;$('arc').setAttribute('stroke-dasharray',`${C*Math.min(kc/S.goal,1)} ${C}`);
+  $('dayMacros').innerHTML=mac(sum('protein'),sum('carbs'),sum('fat'));
+  $('log').innerHTML=list.length?list.map(e=>`<div class="ent"><time>${esc(new Date(e.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</time><div><b>${esc(e.name)}</b><div class="note">P ${fmt(e.protein)}g · C ${fmt(e.carbs)}g · F ${fmt(e.fat)}g</div></div><span class="k">${fmt(e.kcal)}</span><button class="x" data-del="${esc(e.id)}" aria-label="Delete">✕</button></div>`).join(''):`<div class="empty">Nothing logged ${view===today?'yet today':'this day'}.</div>`;
+  const tk=dayKcal(today);
+  closed=S.locked&&view===today&&tk>=S.goal&&S.overrideDay!==today;
+  $('stop').hidden=!closed;
+  $('stopMsg').textContent=`You've hit your ${fmt(S.goal)} kcal goal for today. No more eating. See you tomorrow.`;
+  $('ring').classList.toggle('closed',S.locked&&tk>=S.goal&&view===today);
+  if(closed){result=null;$('result').hidden=true}
+  updScan();
+}
+const online=()=>navigator.onLine!==false;
+function updNet(){$('net').textContent=online()?'Online':'Offline';updScan()}
+function updScan(){$('scan').disabled=closed||!online()||(!imgB64&&!$('hint').value.trim())}
+
+/* ---------- tabs ---------- */
+function tab(n){$('tScan').setAttribute('aria-selected',n==='scan');$('tList').setAttribute('aria-selected',n==='list');$('pScan').hidden=n!=='scan';$('pList').hidden=n!=='list';if(n==='list')renderFoods()}
+$('tScan').onclick=()=>tab('scan');$('tList').onclick=()=>tab('list');
+
+/* ---------- food list ---------- */
+$('cats').innerHTML=CATS.map(c=>`<button data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===cat));renderFoods()};
+const allFoods=()=>[...S.custom.map(f=>({...f,cat:'Mine'})),...FOODS];
+function renderFoods(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=allFoods().filter(f=>(cat==='All'||f.cat===cat)&&(!q||f.name.toLowerCase().includes(q)));
+  $('foods').innerHTML=list.length?list.slice(0,200).map(f=>`<button class="food" data-n="${esc(f.name)}"><span><b>${esc(f.name)}</b><small>${esc(f.serving)}</small></span><span class="k">${fmt(f.kcal)} kcal</span></button>`).join(''):`<div class="empty">No match. Add it under "Add your own food".</div>`;
+}
+$('q').oninput=renderFoods;
+$('foods').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||closed)return;const f=allFoods().find(x=>x.name===b.dataset.n);if(f){result={meal:f.name,base:{...f},qty:1,items:[{name:f.name,portion:f.serving,kcal:f.kcal,protein:f.protein,carbs:f.carbs,fat:f.fat}],note:''};showResult()}};
+$('cAdd').onclick=()=>{const n=$('cName').value.trim(),k=Math.max(0,+$('cKcal').value||0);if(!n||!k)return;S.custom=S.custom.filter(f=>f.name!==n);S.custom.unshift({name:n,serving:'1 serving',kcal:k,protein:0,carbs:0,fat:0});save();$('cName').value='';$('cKcal').value='';cat='Mine';[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===cat));renderFoods()};
+
+/* ---------- photo ---------- */
+const drop=$('drop');
+drop.onclick=()=>{if(!closed)$('file').click()};
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const m=1024,s=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const d=cv.toDataURL('image/jpeg',.85);imgB64=d.split(',')[1];$('preview').src=d;$('preview').hidden=false;$('dropMsg').hidden=true;$('clear').hidden=false;URL.revokeObjectURL(url);updScan()};
+  im.onerror=()=>{showErr('Could not open that photo.')};
+  im.src=url;
+};
+function clearImg(){imgB64=null;$('preview').hidden=true;$('preview').removeAttribute('src');$('dropMsg').hidden=false;$('clear').hidden=true;$('file').value='';updScan()}
+$('clear').onclick=clearImg;$('hint').oninput=updScan;
+const showErr=m=>{$('err').textContent=m;$('err').hidden=!m};
+
+const PROMPT=`You are a nutrition estimator. Identify every food and drink in the photo and/or description, estimate a realistic portion for each, and estimate calories and macros. You know Filipino, Korean and other Asian dishes well (e.g. one cup of cooked white rice is about 205 kcal). Account for visible oil, sauces and drinks. If there is no food, return an empty items list and explain in "note".
+Reply with ONLY JSON, no markdown:
+{"meal":"short name for the meal","items":[{"name":"food","portion":"e.g. 1 cup / 150 g","kcal":0,"protein":0,"carbs":0,"fat":0}],"note":"one short sentence on confidence or what to check"}`;
+$('scan').onclick=async()=>{
+  if(!S.key){showErr('Add your Anthropic API key in Settings (bottom of the screen) to scan photos. Or use the Food list, which works offline.');$('setBox').open=true;return}
+  const hint=$('hint').value.trim();
+  showErr('');$('result').hidden=true;$('scan').disabled=true;$('scan').textContent='Scanning…';drop.classList.add('busy');
+  try{
+    const content=[];
+    if(imgB64)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:imgB64}});
+    content.push({type:'text',text:PROMPT+(hint?`\n\nUser details: ${hint}`:'')+(imgB64?'':'\n\nNo photo: estimate from the description only.')});
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),60000);
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':S.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:S.model,max_tokens:1200,messages:[{role:'user',content}]})});
+    clearTimeout(to);
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const m=j?.error?.message||'';throw new Error(r.status===401?'Your API key was rejected. Check it in Settings.':r.status===429?'Too many scans. Wait a minute and try again.':r.status===400&&/credit/i.test(m)?'Your API account is out of credit.':(m||'Scan failed ('+r.status+').'))}
+    const text=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error('Could not read the estimate. Try again.');
+    const res=JSON.parse(m[0]);
+    res.items=(res.items||[]).map(i=>({name:String(i.name||'Food'),portion:String(i.portion||''),kcal:+i.kcal||0,protein:+i.protein||0,carbs:+i.carbs||0,fat:+i.fat||0}));
+    if(!res.items.length)throw new Error(res.note||'No food found in that photo.');
+    result=res;showResult();
+  }catch(e){showErr(e.name==='AbortError'?'Scan timed out. Check your connection.':(!online()?'You are offline. Use the Food list.':e.message||'Scan failed.'))}
+  finally{$('scan').textContent='Scan calories';drop.classList.remove('busy');updScan()}
+};
+
+/* ---------- result ---------- */
+function totals(){const s=k=>result.items.reduce((a,i)=>a+(+i[k]||0),0);return{kcal:s('kcal'),protein:s('protein'),carbs:s('carbs'),fat:s('fat')}}
+function showResult(){
+  $('rMeal').textContent=result.meal||'Your meal';
+  $('qtyRow').hidden=!result.base;
+  $('rItems').innerHTML=result.items.map((i,n)=>`<tr><td><input class="nm" data-i="${n}" data-f="name" value="${esc(i.name)}" aria-label="Food name"><div class="note">${esc(i.portion)}</div></td><td class="n"><input class="kc" type="number" inputmode="numeric" data-i="${n}" data-f="kcal" value="${Math.round(i.kcal)}" aria-label="Calories"> kcal</td></tr>`).join('');
+  $('rNote').textContent=result.note||'';$('rNote').hidden=!result.note;
+  refresh();$('result').hidden=false;$('result').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function setQty(q){if(!result?.base)return;q=Math.max(.5,Math.min(10,q));result.qty=q;const b=result.base;result.items=[{name:result.items[0].name,portion:`${q} × ${b.serving}`,kcal:b.kcal*q,protein:b.protein*q,carbs:b.carbs*q,fat:b.fat*q}];$('qv').textContent=q;showResult()}
+$('qm').onclick=()=>setQty((result?.qty||1)-.5);$('qp').onclick=()=>setQty((result?.qty||1)+.5);
+function refresh(){
+  const t=totals();$('rKcal').textContent=fmt(t.kcal);$('rMacros').innerHTML=mac(t.protein,t.carbs,t.fat);
+  const today=dkey(new Date()),dk=dayKcal(view),over=dk+t.kcal-S.goal;
+  const stopIt=S.locked&&view===today&&over>0&&!(S.overrideDay===today&&dk>=S.goal);
+  $('rWarn').hidden=!stopIt;if(stopIt)$('rWarn').textContent=`Stop: this puts you ${fmt(over)} kcal over your locked goal. Skip it?`;
+  $('add').textContent=stopIt?'I ate it anyway, log it':'Add to today';$('add').classList.toggle('pri',!stopIt);
+  $('discard').textContent=stopIt?'Skip it':'Discard';$('discard').classList.toggle('pri',stopIt);
+}
+$('rItems').oninput=e=>{const i=+e.target.dataset.i,f=e.target.dataset.f;if(!result||!f)return;const it=result.items[i];
+  if(f==='kcal'){const nv=Math.max(0,+e.target.value||0),r=it.kcal?nv/it.kcal:1;if(it.kcal){it.protein*=r;it.carbs*=r;it.fat*=r}it.kcal=nv;result.base=null;$('qtyRow').hidden=true}else it.name=e.target.value;refresh()};
+$('add').onclick=()=>{
+  if(!result)return;const t=totals(),now=new Date();
+  const name=result.items.length===1?result.items[0].name:(result.meal||result.items.map(i=>i.name).join(', '));
+  S.entries.push({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),day:view,t:view===dkey(now)?now.getTime():new Date(view+'T12:00:00').getTime(),name:String(name).slice(0,120),kcal:Math.round(t.kcal),protein:Math.round(t.protein),carbs:Math.round(t.carbs),fat:Math.round(t.fat)});
+  save();result=null;$('result').hidden=true;$('hint').value='';clearImg();render();
+};
+$('discard').onclick=()=>{result=null;$('result').hidden=true};
+
+/* ---------- log, day, goal, lock ---------- */
+$('log').onclick=e=>{const b=e.target.closest('[data-del]');if(b){S.entries=S.entries.filter(x=>x.id!==b.dataset.del);save();render()}};
+const shift=n=>{const d=new Date(view+'T12:00:00');d.setDate(d.getDate()+n);const k=dkey(d);if(k<=dkey(new Date())){view=k;render()}};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+$('goalIn').onchange=e=>{if(S.locked)return;S.goal=Math.min(6000,Math.max(1200,+e.target.value||2000));save();render()};
+$('override').onclick=e=>{e.stopPropagation();S.overrideDay=dkey(new Date());save();render()};
+{
+  const lb=$('lock');let ht=null;
+  lb.addEventListener('pointerdown',e=>{if(!S.locked)return;lb.classList.add('holding');ht=setTimeout(()=>{S.locked=false;S.overrideDay='';lb.classList.remove('holding');save();render()},3000)});
+  const end=()=>{clearTimeout(ht);lb.classList.remove('holding')};
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>lb.addEventListener(t,end));
+  lb.addEventListener('click',()=>{if(!S.locked){S.goal=Math.min(6000,Math.max(1200,+$('goalIn').value||2000));S.locked=true;save();render()}});
+  lb.addEventListener('contextmenu',e=>e.preventDefault());
+}
+
+/* ---------- settings ---------- */
+$('key').value=S.key;$('model').value=S.model;
+$('keyMsg').textContent=S.key?'Key saved on this phone.':'No key yet. Photo scanning is off.';
+$('saveKey').onclick=()=>{S.key=$('key').value.trim();S.model=$('model').value;save();$('keyMsg').textContent=S.key?'Saved. Photo scanning is ready.':'No key. Photo scanning is off.';showErr('')};
+$('delKey').onclick=()=>{S.key='';$('key').value='';save();$('keyMsg').textContent='Key removed.'};
+
+addEventListener('online',updNet);addEventListener('offline',updNet);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();updNet();
+if(!online())tab('list');
+}
+</script>
+</body>
+</html>
