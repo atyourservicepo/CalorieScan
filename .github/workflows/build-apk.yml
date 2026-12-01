@@ -19,6 +19,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Add API key from repository secret
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          k = os.environ.get('ANTHROPIC_API_KEY', '').strip()
+          p = 'app/src/main/assets/index.html'
+          h = open(p, encoding='utf-8').read()
+          if k:
+              h = h.replace('__ANTHROPIC_API_KEY__', k)
+              print('Built-in API key added.')
+          else:
+              print('No ANTHROPIC_API_KEY secret set: app will ask for a key in Settings.')
+          open(p, 'w', encoding='utf-8').write(h)
+          PY
+
       - name: Build APK
         run: gradle assembleDebug --no-daemon
 

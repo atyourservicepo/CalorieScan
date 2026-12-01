@@ -87,11 +87,25 @@ label.l{font-weight:700;display:block;margin:12px 0 6px}
 details{margin-top:16px;border-top:2px solid var(--line);padding-top:8px}
 summary{font-weight:700;min-height:40px;display:flex;align-items:center}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:2px solid currentColor}
+.setup{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px}
+.setup .card{max-width:420px;width:100%}
+.setup .gbig{font-size:56px;font-weight:900;text-align:center;border:3px solid var(--line);border-radius:16px;padding:8px;width:100%}
+.setup .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.setup .presets button{flex:1;min-height:42px;font-size:14px}
 [hidden]{display:none!important}
 @media(max-width:420px){.ringrow{grid-template-columns:120px minmax(0,1fr)}.ring .num{font-size:30px}}
 </style>
 </head>
 <body>
+<div class="setup" id="setup" hidden><div class="card">
+  <h1>Set your daily goal</h1>
+  <p class="sub">How many calories a day? You can lock it so it can't be changed, and the app stops you once you reach it.</p>
+  <input class="gbig" id="sGoal" type="number" inputmode="numeric" min="1200" max="6000" step="50" value="2000" aria-label="Daily calorie goal">
+  <div class="presets"><button data-g="1500">1,500</button><button data-g="1800">1,800</button><button data-g="2000">2,000</button><button data-g="2500">2,500</button></div>
+  <p class="note">Lowest allowed goal is 1,200 kcal.</p>
+  <div class="row"><button class="pri" id="sLock" style="flex:1">Save and lock</button><button id="sSave" style="flex:1">Save, don't lock</button></div>
+  <p class="note">Locked: hold the lock button for 3 seconds to unlock later.</p>
+</div></div>
 <div class="band"><div class="wrap">
   <div class="top"><div><h1>Calorie Scan</h1><p class="sub">Scan or pick your food. Stay on goal.</p></div><span class="pill" id="net">Online</span></div>
 
@@ -193,7 +207,10 @@ const FOODS=[
 ].map(([name,serving,kcal,protein,carbs,fat,cat])=>({name,serving,kcal,protein,carbs,fat,cat}));
 const CATS=['All','Mine','Rice','Ulam','Gulay','Noodles','Korean','Breakfast','Bread','Snacks','Fast food','Fruit','Protein','Drinks'];
 
-let S={entries:[],goal:2000,locked:false,overrideDay:'',key:'',model:'claude-sonnet-5-5',custom:[]};
+const BUILT_IN_KEY='__ANTHROPIC_API_KEY__';
+const HAS_BUILT_IN=BUILT_IN_KEY.startsWith('sk-ant-');
+let S={entries:[],goal:2000,locked:false,overrideDay:'',key:'',model:'claude-sonnet-5-5',custom:[],setupDone:false};
+const apiKey=()=>S.key||(HAS_BUILT_IN?BUILT_IN_KEY:'');
 const LS='calscan.apk.v1';
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
@@ -264,7 +281,7 @@ const PROMPT=`You are a nutrition estimator. Identify every food and drink in th
 Reply with ONLY JSON, no markdown:
 {"meal":"short name for the meal","items":[{"name":"food","portion":"e.g. 1 cup / 150 g","kcal":0,"protein":0,"carbs":0,"fat":0}],"note":"one short sentence on confidence or what to check"}`;
 $('scan').onclick=async()=>{
-  if(!S.key){showErr('Add your Anthropic API key in Settings (bottom of the screen) to scan photos. Or use the Food list, which works offline.');$('setBox').open=true;return}
+  if(!apiKey()){showErr('Add your Anthropic API key in Settings (bottom of the screen) to scan photos. Or use the Food list, which works offline.');$('setBox').open=true;return}
   const hint=$('hint').value.trim();
   showErr('');$('result').hidden=true;$('scan').disabled=true;$('scan').textContent='Scanning…';drop.classList.add('busy');
   try{
@@ -272,7 +289,7 @@ $('scan').onclick=async()=>{
     if(imgB64)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:imgB64}});
     content.push({type:'text',text:PROMPT+(hint?`\n\nUser details: ${hint}`:'')+(imgB64?'':'\n\nNo photo: estimate from the description only.')});
     const ac=new AbortController(),to=setTimeout(()=>ac.abort(),60000);
-    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':S.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:S.model,max_tokens:1200,messages:[{role:'user',content}]})});
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':apiKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:S.model,max_tokens:1200,messages:[{role:'user',content}]})});
     clearTimeout(to);
     const j=await r.json().catch(()=>({}));
     if(!r.ok){const m=j?.error?.message||'';throw new Error(r.status===401?'Your API key was rejected. Check it in Settings.':r.status===429?'Too many scans. Wait a minute and try again.':r.status===400&&/credit/i.test(m)?'Your API account is out of credit.':(m||'Scan failed ('+r.status+').'))}
@@ -332,12 +349,20 @@ $('override').onclick=e=>{e.stopPropagation();S.overrideDay=dkey(new Date());sav
 
 /* ---------- settings ---------- */
 $('key').value=S.key;$('model').value=S.model;
-$('keyMsg').textContent=S.key?'Key saved on this phone.':'No key yet. Photo scanning is off.';
-$('saveKey').onclick=()=>{S.key=$('key').value.trim();S.model=$('model').value;save();$('keyMsg').textContent=S.key?'Saved. Photo scanning is ready.':'No key. Photo scanning is off.';showErr('')};
-$('delKey').onclick=()=>{S.key='';$('key').value='';save();$('keyMsg').textContent='Key removed.'};
+const keyStatus=()=>{$('keyMsg').textContent=S.key?'Your own key is saved on this phone and is used for scans.':HAS_BUILT_IN?'Built-in key is active. Photo scanning is ready. Paste a key here only to replace it.':'No key yet. Photo scanning is off.'};keyStatus();
+$('saveKey').onclick=()=>{S.key=$('key').value.trim();S.model=$('model').value;save();keyStatus();showErr('')};
+$('delKey').onclick=()=>{S.key='';$('key').value='';save();keyStatus()};
 
 addEventListener('online',updNet);addEventListener('offline',updNet);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+/* ---------- first-run goal setup ---------- */
+{
+  const clampG=v=>Math.min(6000,Math.max(1200,+v||2000));
+  $('setup').querySelector('.presets').onclick=e=>{const b=e.target.closest('[data-g]');if(b)$('sGoal').value=b.dataset.g};
+  const finish=lock=>{S.goal=clampG($('sGoal').value);S.locked=lock;S.setupDone=true;save();$('setup').hidden=true;render()};
+  $('sLock').onclick=()=>finish(true);$('sSave').onclick=()=>finish(false);
+  if(!S.setupDone&&!S.entries.length){$('sGoal').value=S.goal;$('setup').hidden=false}
+}
 render();updNet();
 if(!online())tab('list');
 }
